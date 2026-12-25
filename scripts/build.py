@@ -705,9 +705,8 @@ def build_post_page(
       if (!el || typeof L === "undefined") return;
       var lat = {post['lat']}, lng = {post['lng']};
       var m = L.map(el, {{ center: [lat, lng], zoom: 16, scrollWheelZoom: false }});
-      L.tileLayer("https://{{s}}.basemaps.cartocdn.com/light_all/{{z}}/{{x}}/{{y}}{{r}}.png", {{
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        subdomains: "abcd",
+      L.tileLayer("https://tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png", {{
+        attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 19
       }}).addTo(m);
       L.marker([lat, lng]).addTo(m).bindPopup({place_label_js}).openPopup();
@@ -803,7 +802,7 @@ def build_map_page(config: dict[str, Any], places: list[dict[str, Any]]) -> str:
           </div>
           <div class="map-toolbar__right">
             <span class="map-count" id="map-count">{len(places)}곳의 장소</span>
-            <button class="tile-toggle" id="tile-toggle" type="button">기본 OSM 지도 보기</button>
+            <button class="tile-toggle" id="tile-toggle" type="button">선명한 OSM 지도 보기</button>
           </div>
         </div>
       </div>

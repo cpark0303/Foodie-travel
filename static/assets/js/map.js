@@ -12,18 +12,8 @@
   const places = window.FOODIE_PLACES || [];
   const defaultCfg = window.FOODIE_MAP_DEFAULT || { lat: 34.68, lng: 135.5023, zoom: 13 };
 
-  /* Tile Layers: Both 100% free OpenStreetMap data */
-  const tileMinimal = L.tileLayer(
-    "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-    {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>',
-      subdomains: "abcd",
-      maxZoom: 19,
-    }
-  );
-
-  const tileStandard = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  /* Free OpenStreetMap Tile Layer (no API key required) */
+  const osmTiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution:
       '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
     maxZoom: 19,
@@ -33,24 +23,19 @@
     center: [defaultCfg.lat, defaultCfg.lng],
     zoom: defaultCfg.zoom,
     zoomControl: true,
-    layers: [tileMinimal],
+    layers: [osmTiles],
   });
 
-  /* Tile Style Switcher */
-  let usingMinimal = true;
+  /* Subtle Minimal Tone vs Vivid OSM Color Switcher (both 100% free OpenStreetMap tiles) */
+  let usingMinimalTone = true;
+  mapEl.classList.add("map--minimal-tone");
   const tileToggleBtn = document.getElementById("tile-toggle");
   if (tileToggleBtn) {
+    tileToggleBtn.textContent = "선명한 OSM 지도 보기";
     tileToggleBtn.addEventListener("click", () => {
-      if (usingMinimal) {
-        map.removeLayer(tileMinimal);
-        tileStandard.addTo(map);
-        tileToggleBtn.textContent = "미니멀 지도 보기";
-      } else {
-        map.removeLayer(tileStandard);
-        tileMinimal.addTo(map);
-        tileToggleBtn.textContent = "기본 OSM 지도 보기";
-      }
-      usingMinimal = !usingMinimal;
+      usingMinimalTone = !usingMinimalTone;
+      mapEl.classList.toggle("map--minimal-tone", usingMinimalTone);
+      tileToggleBtn.textContent = usingMinimalTone ? "선명한 OSM 지도 보기" : "미니멀 톤 지도 보기";
     });
   }
 

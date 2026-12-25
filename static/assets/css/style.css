@@ -1169,6 +1169,11 @@ input {
   z-index: 1;
 }
 
+#travel-map.map--minimal-tone .leaflet-tile-pane,
+.mini-map .leaflet-tile-pane {
+  filter: saturate(0.38) brightness(1.03) contrast(0.96);
+}
+
 .map-sidebar {
   order: 2;
   background: var(--bg);
