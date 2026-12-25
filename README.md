@@ -46,13 +46,23 @@ Node.js 없이 Python만으로 빠르게 빌드되며, **Cloudflare Pages**에 �
 
 브라우저에서 `http://127.0.0.1:8000`으로 접속해 모바일·PC 화면을 바로 확인할 수 있습니다.
 
-### 3. 배포 (Git Push -> Cloudflare Pages 자동 배포)
+### 3. 데스크탑 ↔ 여행용 노트북 자동 연동 & 원클릭 배포
 
-```powershell
-git add .
-git commit -m "Add new post"
-git push
-```
+데스크탑과 노트북이 항상 같은 상태를 유지하도록 전용 스크립트 2개를 포함했습니다:
+
+- **노트북(또는 데스크탑)을 켰을 때 최신 내용 받아오기**:
+  ```powershell
+  .\sync.ps1
+  ```
+  GitHub(`origin/main`)에서 다른 PC가 올린 모든 글·사진·설정을 자동으로 받아오고 로컬 빌드까지 최신화합니다.
+
+- **여행지에서 `inbox/`에 사진 + `memo.txt` 넣고 원클릭 발행 + 배포 + 동기화**:
+  ```powershell
+  .\deploy.ps1
+  ```
+  ① 최신 내용 `git pull` → ② `inbox/` 사진 1200px WebP(80%) 변환 & 마크다운 생성 → ③ `git commit` → ④ `git push` (Cloudflare Pages 자동 배포 + 다른 PC에서도 `.\sync.ps1`로 바로 동기화!)
+
+*(Antigravity에게 "sync 해줘" 또는 "deploy 해줘"라고 말씀하셔도 동일하게 실행됩니다.)*
 
 ---
 
