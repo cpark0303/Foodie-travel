@@ -1,0 +1,14 @@
+{
+  "title": "미식여정",
+  "title_en": "Foodie Travel",
+  "subtitle": "골목의 한 그릇과 여행의 순간을 기록하는 미니멀 맛집·여행 노트",
+  "description": "모바일과 PC에서 편안하게 읽는 미니멀 맛집 탐방 및 여행 기록 블로그",
+  "author": "cpark",
+  "base_url": "https://foodie-travel.pages.dev",
+  "default_map": {
+    "lat": 34.6800,
+    "lng": 135.5023,
+    "zoom": 13
+  },
+  "github_url": "https://github.com/cpark0303/Foodie-travel"
+}

@@ -1,0 +1,21 @@
+# Build output (generated automatically on Cloudflare Pages via `python3 scripts/build.py`)
+dist/
+
+# Raw inbox photos & memos (keep template/docs only)
+inbox/*
+!inbox/README.md
+!inbox/memo.example.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
