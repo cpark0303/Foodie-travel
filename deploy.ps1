@@ -27,11 +27,13 @@ if ($LASTEXITCODE -ne 0) {
     throw "git pull 실패: 네트워크 또는 충돌 상태를 확인해주세요."
 }
 
-# 2. Process inbox if memo.txt or images exist
+# 2. Process inbox if date/topic subfolders or root memo/images exist
 if (-not $SkipInbox) {
-    $inboxItems = Get-ChildItem "$PSScriptRoot\inbox" -File -ErrorAction SilentlyContinue |
+    $inboxFiles = Get-ChildItem "$PSScriptRoot\inbox" -File -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -notin @("README.md", "memo.example.txt") }
-    if ($inboxItems) {
+    $inboxDirs = Get-ChildItem "$PSScriptRoot\inbox" -Directory -ErrorAction SilentlyContinue |
+        Where-Object { -not $_.Name.StartsWith("_") -and -not $_.Name.StartsWith(".") }
+    if ($inboxFiles -or $inboxDirs) {
         Write-Host "[deploy] 2/4 inbox/ 폴더의 사진(1200px WebP 80%)과 memo.txt를 새 글로 변환 중..." -ForegroundColor Cyan
         & $py "$PSScriptRoot\scripts\publish_inbox.py"
         if ($LASTEXITCODE -ne 0) { throw "inbox 발행 실패" }

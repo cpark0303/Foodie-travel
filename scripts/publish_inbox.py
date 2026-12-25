@@ -2,12 +2,21 @@
 """
 Inbox Auto-Publisher for 미식여정 (Foodie Travel)
 =================================================
-1. Scans `inbox/` for `memo.txt` and original photos (.jpg/.jpeg/.png/.webp/.bmp/.tiff).
-2. Auto-orients photos via EXIF, resizes to max width 1200px, and compresses to WebP (quality=80%).
-3. Moves optimized WebP photos to `static/images/posts/<slug>/`.
-4. Generates a structured Markdown post in `content/posts/<YYYY-MM-DD>-<slug>.md`.
-5. Safely archives processed raw files into `inbox/_archive/<timestamp>-<slug>/` (gitignored).
-6. Automatically rebuilds the static site via `scripts/build.py`.
+Supports BOTH:
+  1. Date/topic subfolders inside `inbox/` (recommended for travel!):
+       inbox/2026-12-30-이치란라멘/{memo.txt, *.jpg}
+       inbox/2026-12-31-가이유칸/{memo.txt, *.jpg}
+     -> Processes ALL subfolders in chronological order in a single run!
+     -> Automatically infers post date from folder prefix (YYYY-MM-DD or YYYYMMDD).
+  2. Flat files directly inside `inbox/` (memo.txt + *.jpg) for quick single posts.
+
+Pipeline per job:
+  1. Reads `memo.txt` (UTF-8 / CP949) and original photos (.jpg/.jpeg/.png/.webp/.bmp/.tiff).
+  2. Auto-orients photos via EXIF, resizes to max width 1200px, and compresses to WebP (quality=80%).
+  3. Moves optimized WebP photos to `static/images/posts/<slug>/`.
+  4. Generates a structured Markdown post in `content/posts/<YYYY-MM-DD>-<slug>.md`.
+  5. Safely archives processed raw files/folders into `inbox/_archive/` (gitignored).
+  6. Automatically rebuilds the static site via `scripts/build.py`.
 """
 
 from __future__ import annotations
@@ -114,18 +123,29 @@ def read_memo_text(memo_path: Path) -> str:
     return memo_path.read_text(encoding="utf-8", errors="replace")
 
 
+def parse_folder_hints(folder_name: str) -> tuple[str | None, str | None]:
+    """Extract optional YYYY-MM-DD date and label from subfolder names like '2026-12-31-가이유칸'."""
+    m = re.match(r"^(\d{4})[-_.]?(\d{2})[-_.]?(\d{2})(?:[-_\s]+(.*))?$", folder_name.strip())
+    if m:
+        y, mo, d, rest = m.group(1), m.group(2), m.group(3), (m.group(4) or "").strip()
+        try:
+            iso = datetime.date(int(y), int(mo), int(d)).isoformat()
+            return iso, (rest if rest else None)
+        except ValueError:
+            pass
+    return None, folder_name.strip() or None
+
+
 def slugify(text: str, date_str: str) -> str:
     cleaned = text.strip().lower()
     ascii_part = re.sub(r"[^a-z0-9]+", "-", cleaned).strip("-")
     if ascii_part and len(ascii_part) >= 3:
         return ascii_part[:60]
-    # Fallback using timestamp if title is purely Korean and no slug was provided
     stamp = datetime.datetime.now().strftime("%H%M%S")
     return f"post-{date_str.replace('-', '')}-{stamp}"
 
 
 def extract_rating_from_text(text: str) -> float | None:
-    # Matches "4.5", "4.5/5", "★★★★☆"
     num_match = re.search(r"([0-5](?:\.\d)?)\s*(?:/\s*5|점)?", text)
     if num_match:
         val = float(num_match.group(1))
@@ -137,7 +157,12 @@ def extract_rating_from_text(text: str) -> float | None:
     return None
 
 
-def parse_memo(raw_text: str) -> tuple[dict[str, Any], str]:
+def parse_memo(
+    raw_text: str,
+    *,
+    default_date: str | None = None,
+    default_title: str | None = None,
+) -> tuple[dict[str, Any], str]:
     lines = raw_text.splitlines()
     meta: dict[str, Any] = {}
     body_start_idx = 0
@@ -162,25 +187,23 @@ def parse_memo(raw_text: str) -> tuple[dict[str, Any], str]:
                 body_start_idx = idx + 1
                 continue
 
-        # First non-KV line means body starts here
         body_start_idx = idx
         break
 
     body = "\n".join(lines[body_start_idx:]).strip()
 
-    # Smart fallbacks when memo.txt is written casually without headers
     if "title" not in meta:
         body_lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
         if body_lines:
             meta["title"] = body_lines[0].lstrip("#").strip()
             body = "\n".join(body.splitlines()[1:]).strip()
+        elif default_title:
+            meta["title"] = default_title
         else:
             meta["title"] = "새로운 맛집·여행 기록"
 
-    today = datetime.date.today().isoformat()
-    meta.setdefault("date", today)
+    meta.setdefault("date", default_date or datetime.date.today().isoformat())
 
-    # Detect rating from freeform text if omitted
     if "rating" in meta:
         meta["rating"] = extract_rating_from_text(str(meta["rating"]))
     else:
@@ -188,19 +211,18 @@ def parse_memo(raw_text: str) -> tuple[dict[str, Any], str]:
         if m_rate:
             meta["rating"] = extract_rating_from_text(m_rate.group(1))
 
-    # Infer category
     if "category" not in meta:
         combined = f"{meta.get('title', '')} {body}"
         if any(k in combined for k in ("카페", "커피", "디저트", "베이커리", "라떼")):
             meta["category"] = "카페"
         elif meta.get("rating") is not None or any(
-            k in combined for k in ("맛집", "라멘", "스시", "식당", "우동", "타코야키", "고기", "국밥")
+            k in combined
+            for k in ("맛집", "라멘", "스시", "초밥", "식당", "우동", "타코야키", "야키니쿠", "로바타야키", "고기", "국밥")
         ):
             meta["category"] = "맛집"
         else:
             meta["category"] = "여행기"
 
-    # Infer city from title/address/body
     if "city" not in meta:
         combined = f"{meta.get('title', '')} {meta.get('address', '')} {body}"
         for city_name in DEFAULT_CITY_COORDS:
@@ -209,14 +231,12 @@ def parse_memo(raw_text: str) -> tuple[dict[str, Any], str]:
                 break
         meta.setdefault("city", "여행")
 
-    # Coordinates fallback by city
     if ("lat" not in meta or "lng" not in meta) and meta.get("city") in DEFAULT_CITY_COORDS:
         lat, lng = DEFAULT_CITY_COORDS[meta["city"]]
         meta["lat"] = lat
         meta["lng"] = lng
         meta["_coords_inferred"] = True
 
-    # Tags
     raw_tags = meta.get("tags", "")
     if isinstance(raw_tags, str):
         tags = [t.strip().lstrip("#") for t in re.split(r"[,，]+", raw_tags) if t.strip()]
@@ -226,7 +246,6 @@ def parse_memo(raw_text: str) -> tuple[dict[str, Any], str]:
         tags = [t for t in [meta.get("city"), meta.get("category")] if t]
     meta["tags"] = tags
 
-    # Slug
     if meta.get("slug"):
         meta["slug"] = slugify(str(meta["slug"]), meta["date"])
     else:
@@ -235,23 +254,65 @@ def parse_memo(raw_text: str) -> tuple[dict[str, Any], str]:
     return meta, body
 
 
-def find_inbox_images() -> list[Path]:
+def find_images_in_dir(target_dir: Path) -> list[Path]:
     images: list[Path] = []
-    if not INBOX_DIR.exists():
+    if not target_dir.exists():
         return images
-    for path in sorted(INBOX_DIR.iterdir(), key=lambda p: p.name.lower()):
+    for path in sorted(target_dir.iterdir(), key=lambda p: p.name.lower()):
         if not path.is_file():
             continue
         if path.suffix.lower() in IMAGE_EXTS:
             images.append(path)
         elif path.suffix.lower() in {".heic", ".heif"} and not HEIF_SUPPORTED:
-            print(
-                f"[warn] Skipping {path.name} (HEIC support requires `pip install pillow-heif`)."
-            )
+            print(f"[warn] Skipping {path.name} (HEIC support requires `pip install pillow-heif`).")
     return images
 
 
-def optimize_to_webp(src: Path, dest: Path, max_width: int = MAX_WIDTH, quality: int = WEBP_QUALITY) -> dict[str, Any]:
+def discover_jobs() -> list[dict[str, Any]]:
+    """Find date/topic subfolders inside inbox/ plus optional flat files at inbox/ root."""
+    jobs: list[dict[str, Any]] = []
+    if not INBOX_DIR.exists():
+        return jobs
+
+    # 1. Subfolders (e.g., inbox/2026-12-30-이치란라멘/, inbox/2026-12-31-가이유칸/)
+    for entry in sorted(INBOX_DIR.iterdir(), key=lambda p: p.name.lower()):
+        if not entry.is_dir():
+            continue
+        if entry.name.startswith(("_", ".")):
+            continue
+        memo_path = entry / "memo.txt"
+        images = find_images_in_dir(entry)
+        if memo_path.exists() or images:
+            jobs.append(
+                {
+                    "kind": "folder",
+                    "dir": entry,
+                    "label": entry.name,
+                    "memo": memo_path if memo_path.exists() else None,
+                    "images": images,
+                }
+            )
+
+    # 2. Flat files directly inside inbox/
+    root_memo = INBOX_DIR / "memo.txt"
+    root_images = find_images_in_dir(INBOX_DIR)
+    if root_memo.exists() or root_images:
+        jobs.append(
+            {
+                "kind": "root",
+                "dir": INBOX_DIR,
+                "label": "inbox",
+                "memo": root_memo if root_memo.exists() else None,
+                "images": root_images,
+            }
+        )
+
+    return jobs
+
+
+def optimize_to_webp(
+    src: Path, dest: Path, max_width: int = MAX_WIDTH, quality: int = WEBP_QUALITY
+) -> dict[str, Any]:
     orig_bytes = src.stat().st_size
     with Image.open(src) as img:
         img = ImageOps.exif_transpose(img)
@@ -263,7 +324,6 @@ def optimize_to_webp(src: Path, dest: Path, max_width: int = MAX_WIDTH, quality:
             img = img.resize(new_size, Image.Resampling.LANCZOS)
         new_w, new_h = img.size
 
-        # Preserve alpha if transparent PNG/WebP, else convert cleanly to RGB
         if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
             img = img.convert("RGBA")
         else:
@@ -328,8 +388,6 @@ def generate_markdown(meta: dict[str, Any], body: str, image_urls: list[str]) ->
     else:
         sections.append(f"{meta.get('place') or meta['title']} 방문 기록입니다.")
 
-    # Embed remaining photos (02.webp, 03.webp, ...) cleanly in the post body
-    # (01.webp is already showcased as the hero cover image)
     extra_images = image_urls[1:] if len(image_urls) > 1 else []
     if extra_images:
         sections.append("")
@@ -352,40 +410,31 @@ def unique_slug(base_slug: str, date_str: str) -> str:
     return candidate
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Convert inbox photos to 1200px WebP (80%) and generate a blog Markdown post."
+def process_job(job: dict[str, Any], args: argparse.Namespace) -> None:
+    memo_path: Path | None = job["memo"]
+    images: list[Path] = job["images"]
+
+    hint_date, hint_title = (
+        parse_folder_hints(job["label"]) if job["kind"] == "folder" else (None, None)
     )
-    parser.add_argument("--slug", help="Override generated post slug")
-    parser.add_argument("--keep-inbox", action="store_true", help="Keep original files in inbox/")
-    parser.add_argument("--no-build", action="store_true", help="Skip rebuilding dist/ after publishing")
-    parser.add_argument("--dry-run", action="store_true", help="Preview actions without modifying files")
-    args = parser.parse_args()
 
-    memo_path = INBOX_DIR / "memo.txt"
-    images = find_inbox_images()
-
-    if not memo_path.exists() and not images:
-        print("[inbox] inbox/ 폴더에 memo.txt 또는 사진 파일이 없습니다.")
-        print("        inbox/memo.example.txt를 참고해 memo.txt와 사진을 넣어주세요.")
-        sys.exit(0)
-
-    if memo_path.exists():
+    if memo_path and memo_path.exists():
         raw_memo = read_memo_text(memo_path)
-        meta, body = parse_memo(raw_memo)
+        meta, body = parse_memo(raw_memo, default_date=hint_date, default_title=hint_title)
     else:
-        today = datetime.date.today().isoformat()
+        post_date = hint_date or datetime.date.today().isoformat()
+        title = hint_title or f"{post_date} 여행 기록"
         meta = {
-            "title": f"{today} 여행 기록",
-            "date": today,
+            "title": title,
+            "date": post_date,
             "category": "여행기",
             "city": "여행",
-            "slug": slugify("", today),
+            "slug": slugify(title, post_date),
             "tags": ["여행기"],
         }
         body = ""
 
-    if args.slug:
+    if args.slug and job["kind"] == "root":
         meta["slug"] = slugify(args.slug, meta["date"])
     meta["slug"] = unique_slug(meta["slug"], meta["date"])
 
@@ -394,17 +443,17 @@ def main() -> None:
     post_file = POSTS_DIR / f"{date_str}-{slug}.md"
     img_out_dir = IMAGES_POSTS_DIR / slug
 
-    print(f"[inbox] 제목: {meta['title']}")
-    print(f"[inbox] 슬러그: {slug} | 카테고리: {meta['category']} | 도시: {meta.get('city', '-')}")
+    print(f"\n[inbox:{job['label']}] 제목: {meta['title']}")
+    print(f"  날짜: {date_str} | 슬러그: {slug} | 카테고리: {meta['category']} | 도시: {meta.get('city', '-')}")
     if meta.get("rating") is not None:
-        print(f"[inbox] 별점: ★ {meta['rating']:.1f} / 5.0")
+        print(f"  별점: ★ {meta['rating']:.1f} / 5.0")
     if meta.get("_coords_inferred"):
-        print(f"[inbox] 안내: 위도/경도가 없어 '{meta['city']}' 대표 좌표({meta['lat']}, {meta['lng']})를 적용했습니다.")
-    print(f"[inbox] 발견된 원본 사진: {len(images)}장")
+        print(f"  안내: 위도/경도가 없어 '{meta['city']}' 대표 좌표({meta['lat']}, {meta['lng']})를 적용했습니다.")
+    print(f"  발견된 원본 사진: {len(images)}장")
 
     if args.dry_run:
-        print(f"[dry-run] 마크다운 생성 예정: {post_file}")
-        print(f"[dry-run] WebP 저장 예정 폴더: {img_out_dir}")
+        print(f"  [dry-run] 마크다운 생성 예정: {post_file.relative_to(ROOT_DIR)}")
+        print(f"  [dry-run] WebP 저장 예정 폴더: {img_out_dir.relative_to(ROOT_DIR)}")
         return
 
     image_urls: list[str] = []
@@ -422,21 +471,47 @@ def main() -> None:
     POSTS_DIR.mkdir(parents=True, exist_ok=True)
     md_content = generate_markdown(meta, body, image_urls)
     post_file.write_text(md_content, encoding="utf-8")
-    print(f"[inbox] 마크다운 생성 완료: {post_file.relative_to(ROOT_DIR)}")
+    print(f"  마크다운 생성 완료: {post_file.relative_to(ROOT_DIR)}")
 
-    # Archive processed raw files so inbox stays clean without losing originals
     if not args.keep_inbox:
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-        batch_archive = ARCHIVE_DIR / f"{stamp}-{slug}"
-        batch_archive.mkdir(parents=True, exist_ok=True)
-        if memo_path.exists():
-            shutil.move(str(memo_path), str(batch_archive / memo_path.name))
-        for src in images:
-            shutil.move(str(src), str(batch_archive / src.name))
-        print(f"[inbox] 원본 파일 보관 완료: {batch_archive.relative_to(ROOT_DIR)}")
+        ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
+        if job["kind"] == "folder":
+            dest_archive = ARCHIVE_DIR / f"{stamp}-{job['label']}"
+            shutil.move(str(job["dir"]), str(dest_archive))
+            print(f"  원본 폴더 보관 완료: {dest_archive.relative_to(ROOT_DIR)}")
+        else:
+            batch_archive = ARCHIVE_DIR / f"{stamp}-{slug}"
+            batch_archive.mkdir(parents=True, exist_ok=True)
+            if memo_path and memo_path.exists():
+                shutil.move(str(memo_path), str(batch_archive / memo_path.name))
+            for src in images:
+                shutil.move(str(src), str(batch_archive / src.name))
+            print(f"  원본 파일 보관 완료: {batch_archive.relative_to(ROOT_DIR)}")
 
-    if not args.no_build:
-        print("[inbox] 정적 사이트 자동 빌드 실행 중...")
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Convert inbox photos (date subfolders or root) to 1200px WebP (80%) and generate Markdown posts."
+    )
+    parser.add_argument("--slug", help="Override generated slug (for single root post)")
+    parser.add_argument("--keep-inbox", action="store_true", help="Keep original files in inbox/")
+    parser.add_argument("--no-build", action="store_true", help="Skip rebuilding dist/ after publishing")
+    parser.add_argument("--dry-run", action="store_true", help="Preview actions without modifying files")
+    args = parser.parse_args()
+
+    jobs = discover_jobs()
+    if not jobs:
+        print("[inbox] 처리할 폴더나 파일이 없습니다.")
+        print("        예) inbox/2026-12-31-가이유칸/ 폴더를 만들고 사진 + memo.txt를 넣어주세요.")
+        sys.exit(0)
+
+    print(f"[inbox] 총 {len(jobs)}건의 포스팅 작업을 발견했습니다.")
+    for job in jobs:
+        process_job(job, args)
+
+    if not args.dry_run and not args.no_build:
+        print("\n[inbox] 정적 사이트 자동 빌드 실행 중...")
         subprocess.run([sys.executable, str(BUILD_SCRIPT)], check=True)
 
 
