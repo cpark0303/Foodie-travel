@@ -881,7 +881,10 @@ input {
 }
 
 .prose figure img {
-  width: 100%;
+  width: auto;
+  max-width: 100%;
+  max-height: 620px;
+  margin: 0 auto;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   cursor: zoom-in;
