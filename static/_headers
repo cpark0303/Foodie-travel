@@ -12,3 +12,11 @@
 
 /*.json
   Cache-Control: public, max-age=300, stale-while-revalidate=3600
+
+/write/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: private, no-store
+
+/api/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store

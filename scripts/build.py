@@ -838,6 +838,197 @@ def build_map_page(config: dict[str, Any], places: list[dict[str, Any]]) -> str:
     )
 
 
+def build_write_page(config: dict[str, Any]) -> str:
+    body = """
+    <section class="write-wrap">
+      <div class="container container--reading">
+        <!-- 1. PIN Lock Screen -->
+        <div class="write-card write-lock" id="write-lock">
+          <div class="write-lock__icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h1 class="write-lock__title">모바일 빠른 글쓰기</h1>
+          <p class="write-lock__desc">음식점에서 사진·별점·GPS 위치로 30초 만에 블로그에 올립니다.<br/>설정한 비밀 PIN을 입력해 주세요.</p>
+          <div class="write-alert write-alert--error is-hidden" id="pin-error"></div>
+          <form id="pin-form">
+            <input id="pin-input" class="write-input" type="password" inputmode="numeric" autocomplete="current-password" placeholder="비밀번호(PIN) 입력" required />
+            <label class="write-check">
+              <input type="checkbox" id="pin-remember" checked />
+              <span>이 핸드폰에 로그인 기억하기</span>
+            </label>
+            <button type="submit" id="pin-submit" class="write-btn-primary">잠금 해제</button>
+          </form>
+        </div>
+
+        <!-- 2. Mobile Post Editor -->
+        <div class="write-card is-hidden" id="write-editor">
+          <div class="write-header">
+            <div>
+              <h1 class="write-header__title">새 맛집·여행 기록 올리기</h1>
+              <p class="write-header__sub">사진은 폰에서 1200px WebP(80%)로 자동 압축됩니다</p>
+            </div>
+            <button type="button" id="write-logout" class="pill-btn">잠금</button>
+          </div>
+
+          <!-- Success Panel -->
+          <div class="write-success is-hidden" id="publish-success">
+            <div class="write-success__icon" aria-hidden="true">&#10003;</div>
+            <h2 style="margin:0 0 8px;font-size:1.3rem;">블로그 발행 요청 완료!</h2>
+            <p id="success-countdown" style="margin:0;color:var(--ink-secondary);font-size:0.92rem;"></p>
+            <div class="write-success__actions">
+              <a id="success-post-link" class="btn-outline" href="/">올린 글 보러가기 &rarr;</a>
+              <a id="success-map-link" class="btn-outline" href="/map/">지도 핀 확인하기</a>
+              <button type="button" id="new-post-btn" class="pill-btn is-active">새 글 또 쓰기</button>
+            </div>
+          </div>
+
+          <form id="post-form">
+            <!-- Photos -->
+            <div class="write-field">
+              <label class="write-label">사진 선택 / 촬영 <span class="write-label__opt">(최대 10장 · 첫 사진이 대표 커버)</span></label>
+              <label class="write-upload-drop" for="photo-input">
+                <span class="write-upload-drop__title">📷 갤러리에서 사진 선택 (또는 바로 촬영)</span>
+                <span class="write-upload-drop__sub">가로 최대 1200px WebP 80% 자동 압축 · 해외 데이터 절약</span>
+                <input id="photo-input" type="file" accept="image/*" multiple style="display:none;" />
+              </label>
+              <div id="photo-stats" class="write-photo-stats is-hidden"></div>
+              <div id="photo-grid" class="write-photo-grid"></div>
+            </div>
+
+            <!-- Category -->
+            <div class="write-field">
+              <label class="write-label">카테고리</label>
+              <div class="write-pills">
+                <button type="button" class="pill-btn is-active" data-write-cat="맛집">맛집</button>
+                <button type="button" class="pill-btn" data-write-cat="카페">카페</button>
+                <button type="button" class="pill-btn" data-write-cat="여행기">여행기</button>
+              </div>
+            </div>
+
+            <!-- Star Rating -->
+            <div class="write-field" id="rating-section">
+              <label class="write-label">맛 평가 (별점)</label>
+              <div class="write-rating-box">
+                <div class="write-rating-top">
+                  <div class="write-stars-row" id="rating-stars"></div>
+                  <span class="write-rating-score" id="rating-display">4.5 / 5.0</span>
+                </div>
+                <input id="rating-slider" class="write-slider" type="range" min="0.5" max="5.0" step="0.5" value="4.5" aria-label="별점 조절" />
+                <div class="write-pills">
+                  <button type="button" class="pill-btn" data-rating-preset="5.0">★ 5.0 인생맛집</button>
+                  <button type="button" class="pill-btn is-active" data-rating-preset="4.5">★ 4.5 강추</button>
+                  <button type="button" class="pill-btn" data-rating-preset="4.0">★ 4.0 맛있음</button>
+                  <button type="button" class="pill-btn" data-rating-preset="3.5">★ 3.5 무난</button>
+                  <button type="button" class="pill-btn" data-rating-preset="3.0">★ 3.0 보통</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Place Name -->
+            <div class="write-field">
+              <label class="write-label" for="field-place">가게 / 장소 이름 *</label>
+              <input id="field-place" class="write-input" type="text" placeholder="예: 이치란 라멘 도톤보리점" required />
+            </div>
+
+            <!-- City -->
+            <div class="write-field">
+              <label class="write-label" for="field-city">도시 / 지역</label>
+              <div class="write-pills" style="margin-bottom:8px;">
+                <button type="button" class="pill-btn pill-btn--city is-active" data-city-chip="오사카">오사카</button>
+                <button type="button" class="pill-btn pill-btn--city" data-city-chip="교토">교토</button>
+                <button type="button" class="pill-btn pill-btn--city" data-city-chip="도쿄">도쿄</button>
+                <button type="button" class="pill-btn pill-btn--city" data-city-chip="서울">서울</button>
+                <button type="button" class="pill-btn pill-btn--city" data-city-chip="부산">부산</button>
+                <button type="button" class="pill-btn pill-btn--city" data-city-chip="제주">제주</button>
+              </div>
+              <input id="field-city" class="write-input" type="text" value="오사카" placeholder="직접 입력 가능" />
+            </div>
+
+            <!-- GPS Location -->
+            <div class="write-field">
+              <label class="write-label">지도 핀 위치 <span class="write-label__opt">(음식점에서 1탭으로 자동 입력)</span></label>
+              <div class="write-gps-bar">
+                <button type="button" id="gps-btn" class="write-btn-secondary">📍 현재 위치 가져오기 (GPS)</button>
+                <span id="gps-status" class="write-gps-status">위치 미지정 시 도시 기본 좌표 적용</span>
+              </div>
+              <div id="write-map-wrap" class="write-map-wrap is-hidden">
+                <div id="write-map" aria-label="핀 위치 미리보기 지도"></div>
+              </div>
+              <input type="hidden" id="field-lat" />
+              <input type="hidden" id="field-lng" />
+            </div>
+
+            <!-- One-line verdict -->
+            <div class="write-field">
+              <label class="write-label" for="field-verdict">한줄평 <span class="write-label__opt">(카드 &amp; 지도 팝업에 표시)</span></label>
+              <input id="field-verdict" class="write-input" type="text" placeholder="예: 진한 돈코츠 국물에 비밀소스 3배 조합 최고!" />
+            </div>
+
+            <!-- Review Body -->
+            <div class="write-field">
+              <label class="write-label" for="field-body">상세 후기 <span class="write-label__opt">(짧게 써도 OK · 자동 임시저장)</span></label>
+              <textarea id="field-body" class="write-textarea" placeholder="맛, 분위기, 웨이팅 팁 등을 편하게 적어주세요."></textarea>
+            </div>
+
+            <!-- Collapsible Extra Metadata -->
+            <details class="write-details">
+              <summary>추가 정보 입력 (제목 · 추천 메뉴 · 가격대 · 주소 · 날짜 · 태그)</summary>
+              <div class="write-details__grid">
+                <div>
+                  <label class="write-label" for="field-title">글 제목 <span class="write-label__opt">(비우면 자동 생성)</span></label>
+                  <input id="field-title" class="write-input" type="text" placeholder="예: 도톤보리 새벽 혼밥 성지 이치란" />
+                </div>
+                <div>
+                  <label class="write-label" for="field-date">방문 날짜</label>
+                  <input id="field-date" class="write-input" type="date" />
+                </div>
+                <div>
+                  <label class="write-label" for="field-menu">추천 메뉴</label>
+                  <input id="field-menu" class="write-input" type="text" placeholder="예: 돈코츠 라멘, 반숙 계란" />
+                </div>
+                <div>
+                  <label class="write-label" for="field-price">가격대</label>
+                  <input id="field-price" class="write-input" type="text" placeholder="예: 1,200엔" />
+                </div>
+                <div>
+                  <label class="write-label" for="field-address">주소</label>
+                  <input id="field-address" class="write-input" type="text" placeholder="GPS 사용 시 자동 입력" />
+                </div>
+                <div>
+                  <label class="write-label" for="field-tags">태그 <span class="write-label__opt">(쉼표 구분)</span></label>
+                  <input id="field-tags" class="write-input" type="text" placeholder="예: 오사카, 도톤보리, 라멘" />
+                </div>
+              </div>
+            </details>
+
+            <div class="write-alert write-alert--error is-hidden" id="publish-error"></div>
+            <button type="submit" id="publish-btn" class="write-btn-primary">블로그에 바로 올리기</button>
+          </form>
+        </div>
+      </div>
+    </section>
+    """
+    extra_head = (
+        '<meta name="robots" content="noindex, nofollow" />\n'
+        '  <meta name="theme-color" content="#ffffff" />\n'
+        '  <link rel="manifest" href="/assets/manifest.json" />\n'
+        f'  <link rel="stylesheet" href="{LEAFLET_CSS}" />'
+    )
+    extra_scripts = (
+        f'  <script src="{LEAFLET_JS}"></script>\n'
+        '  <script src="/assets/js/write.js"></script>'
+    )
+    return render_layout(
+        config,
+        page_title="모바일 글쓰기",
+        description="미식여정 모바일 빠른 글쓰기",
+        active_nav="",
+        body_html=body,
+        extra_head=extra_head,
+        extra_scripts=extra_scripts,
+    )
+
+
 def build_404_page(config: dict[str, Any]) -> str:
     body = """
     <section class="not-found">
@@ -983,6 +1174,11 @@ def build_site() -> None:
     map_dir = DIST_DIR / "map"
     map_dir.mkdir(parents=True, exist_ok=True)
     (map_dir / "index.html").write_text(build_map_page(config, places), encoding="utf-8")
+
+    # Mobile quick-writer page (/write/, excluded from sitemap)
+    write_dir = DIST_DIR / "write"
+    write_dir.mkdir(parents=True, exist_ok=True)
+    (write_dir / "index.html").write_text(build_write_page(config), encoding="utf-8")
 
     # 404 page
     (DIST_DIR / "404.html").write_text(build_404_page(config), encoding="utf-8")
