@@ -43,6 +43,7 @@
   function categoryClass(cat) {
     if (cat === "맛집") return "food";
     if (cat === "카페") return "cafe";
+    if (cat === "명소") return "spot";
     return "travel";
   }
 

@@ -171,11 +171,11 @@ export async function onRequestPost(context) {
   // 2. Validate & normalize fields
   const place = String(payload.place || "").trim();
   const city = String(payload.city || "오사카").trim();
-  const category = ["맛집", "카페", "여행기"].includes(payload.category)
+  const category = ["맛집", "카페", "명소", "여행기"].includes(payload.category)
     ? payload.category
     : "맛집";
   const rawTitle = String(payload.title || "").trim();
-  const title = rawTitle || (place ? `${city} ${place} 방문 후기` : "");
+  const title = rawTitle || (place ? `${city} ${place} 방문 기록` : "");
   if (!title) {
     return jsonResponse({ ok: false, error: "가게/장소 이름 또는 제목을 입력해 주세요." }, 400);
   }

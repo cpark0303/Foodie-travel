@@ -322,6 +322,8 @@ def category_badge_class(category: str) -> str:
         return "badge--food"
     if category == "카페":
         return "badge--cafe"
+    if category == "명소":
+        return "badge--spot"
     return "badge--travel"
 
 
@@ -428,7 +430,7 @@ def render_layout(
 # Page Builders
 # ---------------------------------------------------------------------------
 def build_home_page(config: dict[str, Any], posts: list[dict[str, Any]]) -> str:
-    categories = ["맛집", "카페", "여행기"]
+    categories = ["맛집", "카페", "명소", "여행기"]
     present_cats = [c for c in categories if any(p["category"] == c for p in posts)]
     for p in posts:
         if p["category"] not in present_cats:
@@ -608,11 +610,16 @@ def build_post_page(
             if post.get("verdict")
             else ""
         )
+        is_food = post["category"] in ("맛집", "카페")
+        rating_label = "맛 평가" if is_food else "방문 만족도"
+        menu_label = "추천 메뉴" if is_food else "핵심 포인트"
+        price_label = "가격대" if is_food else "입장료 · 비용"
+
         rating_box = ""
         if rating is not None:
             rating_box = f"""
             <div class="place-card__rating-box">
-              <span class="place-card__rating-label">맛 평가</span>
+              <span class="place-card__rating-label">{rating_label}</span>
               {render_stars_svg(float(rating), f"detail-{slug}", large=True)}
             </div>"""
 
@@ -623,11 +630,11 @@ def build_post_page(
             )
         if post.get("price"):
             detail_rows.append(
-                f'<div class="place-card__row"><dt class="place-card__dt">가격대</dt><dd class="place-card__dd">{html.escape(str(post["price"]))}</dd></div>'
+                f'<div class="place-card__row"><dt class="place-card__dt">{price_label}</dt><dd class="place-card__dd">{html.escape(str(post["price"]))}</dd></div>'
             )
         if post.get("menu"):
             detail_rows.append(
-                f'<div class="place-card__row place-card__row--full"><dt class="place-card__dt">추천 메뉴</dt><dd class="place-card__dd">{html.escape(str(post["menu"]))}</dd></div>'
+                f'<div class="place-card__row place-card__row--full"><dt class="place-card__dt">{menu_label}</dt><dd class="place-card__dd">{html.escape(str(post["menu"]))}</dd></div>'
             )
         if post.get("address"):
             detail_rows.append(
@@ -848,7 +855,7 @@ def build_write_page(config: dict[str, Any]) -> str:
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           </div>
           <h1 class="write-lock__title">모바일 빠른 글쓰기</h1>
-          <p class="write-lock__desc">음식점에서 사진·별점·GPS 위치로 30초 만에 블로그에 올립니다.<br/>설정한 비밀 PIN을 입력해 주세요.</p>
+          <p class="write-lock__desc">맛집·카페는 물론 관광지·명소 방문 기록도<br/>사진·별점·GPS 위치로 30초 만에 블로그에 올립니다.</p>
           <div class="write-alert write-alert--error is-hidden" id="pin-error"></div>
           <form id="pin-form">
             <input id="pin-input" class="write-input" type="password" inputmode="numeric" autocomplete="current-password" placeholder="비밀번호(PIN) 입력" required />
@@ -897,24 +904,31 @@ def build_write_page(config: dict[str, Any]) -> str:
 
             <!-- Category -->
             <div class="write-field">
-              <label class="write-label">카테고리</label>
+              <label class="write-label">기록 유형 (카테고리)</label>
               <div class="write-pills">
-                <button type="button" class="pill-btn is-active" data-write-cat="맛집">맛집</button>
-                <button type="button" class="pill-btn" data-write-cat="카페">카페</button>
-                <button type="button" class="pill-btn" data-write-cat="여행기">여행기</button>
+                <button type="button" class="pill-btn is-active" data-write-cat="맛집">🍽️ 맛집</button>
+                <button type="button" class="pill-btn" data-write-cat="카페">☕ 카페</button>
+                <button type="button" class="pill-btn" data-write-cat="명소">📍 명소 · 장소</button>
+                <button type="button" class="pill-btn" data-write-cat="여행기">✈️ 여행기</button>
               </div>
             </div>
 
             <!-- Star Rating -->
             <div class="write-field" id="rating-section">
-              <label class="write-label">맛 평가 (별점)</label>
-              <div class="write-rating-box">
+              <div class="write-label-row">
+                <label class="write-label" id="rating-label">맛 평가 (별점)</label>
+                <label class="write-toggle-inline">
+                  <input type="checkbox" id="rating-enabled" checked />
+                  <span>별점 표시</span>
+                </label>
+              </div>
+              <div class="write-rating-box" id="rating-box-inner">
                 <div class="write-rating-top">
                   <div class="write-stars-row" id="rating-stars"></div>
                   <span class="write-rating-score" id="rating-display">4.5 / 5.0</span>
                 </div>
                 <input id="rating-slider" class="write-slider" type="range" min="0.5" max="5.0" step="0.5" value="4.5" aria-label="별점 조절" />
-                <div class="write-pills">
+                <div class="write-pills" id="rating-presets">
                   <button type="button" class="pill-btn" data-rating-preset="5.0">★ 5.0 인생맛집</button>
                   <button type="button" class="pill-btn is-active" data-rating-preset="4.5">★ 4.5 강추</button>
                   <button type="button" class="pill-btn" data-rating-preset="4.0">★ 4.0 맛있음</button>
@@ -926,7 +940,7 @@ def build_write_page(config: dict[str, Any]) -> str:
 
             <!-- Place Name -->
             <div class="write-field">
-              <label class="write-label" for="field-place">가게 / 장소 이름 *</label>
+              <label class="write-label" id="place-label" for="field-place">가게 / 장소 이름 *</label>
               <input id="field-place" class="write-input" type="text" placeholder="예: 이치란 라멘 도톤보리점" required />
             </div>
 
@@ -983,11 +997,11 @@ def build_write_page(config: dict[str, Any]) -> str:
                   <input id="field-date" class="write-input" type="date" />
                 </div>
                 <div>
-                  <label class="write-label" for="field-menu">추천 메뉴</label>
+                  <label class="write-label" id="menu-label" for="field-menu">추천 메뉴</label>
                   <input id="field-menu" class="write-input" type="text" placeholder="예: 돈코츠 라멘, 반숙 계란" />
                 </div>
                 <div>
-                  <label class="write-label" for="field-price">가격대</label>
+                  <label class="write-label" id="price-label" for="field-price">가격대</label>
                   <input id="field-price" class="write-input" type="text" placeholder="예: 1,200엔" />
                 </div>
                 <div>

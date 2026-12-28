@@ -40,10 +40,17 @@
 
   const catBtns = Array.from(document.querySelectorAll("[data-write-cat]"));
   const ratingSection = document.getElementById("rating-section");
+  const ratingLabel = document.getElementById("rating-label");
+  const ratingEnabled = document.getElementById("rating-enabled");
+  const ratingBoxInner = document.getElementById("rating-box-inner");
   const ratingSlider = document.getElementById("rating-slider");
   const ratingStarsEl = document.getElementById("rating-stars");
   const ratingDisplay = document.getElementById("rating-display");
   const ratingPresetBtns = Array.from(document.querySelectorAll("[data-rating-preset]"));
+
+  const placeLabel = document.getElementById("place-label");
+  const menuLabel = document.getElementById("menu-label");
+  const priceLabel = document.getElementById("price-label");
 
   const cityChips = Array.from(document.querySelectorAll("[data-city-chip]"));
   const cityInput = document.getElementById("field-city");
@@ -385,17 +392,101 @@
     });
   });
 
-  function setCategory(cat) {
-    activeCategory = cat;
-    catBtns.forEach((b) => b.classList.toggle("is-active", b.dataset.writeCat === cat));
-    if (ratingSection) {
-      ratingSection.classList.toggle("is-hidden", cat === "여행기");
+  const CATEGORY_UI = {
+    맛집: {
+      ratingLabel: "맛 평가 (별점)",
+      defaultRatingOn: true,
+      presets: ["★ 5.0 인생맛집", "★ 4.5 강추", "★ 4.0 맛있음", "★ 3.5 무난", "★ 3.0 보통"],
+      placeLabel: "식당 / 가게 이름 *",
+      placePh: "예: 이치란 라멘 도톤보리점",
+      verdictPh: "예: 진한 돈코츠 국물에 비밀소스 3배 조합 최고!",
+      bodyPh: "맛, 분위기, 웨이팅 팁 등을 편하게 적어주세요.",
+      menuLabel: "추천 메뉴",
+      menuPh: "예: 돈코츠 라멘, 반숙 계란",
+      priceLabel: "가격대",
+      pricePh: "예: 1,200엔",
+    },
+    카페: {
+      ratingLabel: "맛 · 분위기 평가 (별점)",
+      defaultRatingOn: true,
+      presets: ["★ 5.0 인생카페", "★ 4.5 강추", "★ 4.0 좋음", "★ 3.5 무난", "★ 3.0 보통"],
+      placeLabel: "카페 이름 *",
+      placePh: "예: 리일로 커피 로스터스",
+      verdictPh: "예: 산미가 산뜻한 아이스 핸드드립, 쉬어가기 최고!",
+      bodyPh: "커피 맛, 디저트, 좌석 분위기 등을 편하게 적어주세요.",
+      menuLabel: "추천 메뉴",
+      menuPh: "예: 에티오피아 아이스 드립, 말차 라떼",
+      priceLabel: "가격대",
+      pricePh: "예: 600~900엔",
+    },
+    명소: {
+      ratingLabel: "방문 만족도 (별점)",
+      defaultRatingOn: true,
+      presets: ["★ 5.0 필수명소", "★ 4.5 강추", "★ 4.0 만족", "★ 3.5 무난", "★ 3.0 보통"],
+      placeLabel: "방문 장소 / 명소 이름 *",
+      placePh: "예: 오사카 가이유칸 수족관, 청수사, USJ",
+      verdictPh: "예: 고래상어 대형 수조가 압도적! 10시 입장 추천",
+      bodyPh: "볼거리, 입장/대기 팁, 사진 잘 나오는 스팟 등을 편하게 적어주세요.",
+      menuLabel: "핵심 포인트 · 볼거리",
+      menuPh: "예: 태평양 고래상어 수조, 덴포잔 대관람차",
+      priceLabel: "입장료 · 비용",
+      pricePh: "예: 2,700엔 (또는 주유패스 무료)",
+    },
+    여행기: {
+      ratingLabel: "만족도 (선택 별점)",
+      defaultRatingOn: false,
+      presets: ["★ 5.0 최고", "★ 4.5 강추", "★ 4.0 좋음", "★ 3.5 무난", "★ 3.0 보통"],
+      placeLabel: "장소 / 지역 이름 *",
+      placePh: "예: 나카자키초 레트로 골목, 도톤보리 야경",
+      verdictPh: "예: 오후 햇살 아래 천천히 걷기 좋았던 골목길",
+      bodyPh: "여행 중 느낀 점과 기록하고 싶은 순간을 자유롭게 적어주세요.",
+      menuLabel: "핵심 포인트",
+      menuPh: "예: 빈티지 숍, 골목 산책",
+      priceLabel: "예상 비용",
+      pricePh: "예: 무료",
+    },
+  };
+
+  function syncRatingBoxVisibility() {
+    if (!ratingBoxInner || !ratingEnabled) return;
+    ratingBoxInner.classList.toggle("is-hidden", !ratingEnabled.checked);
+  }
+
+  function setCategory(cat, preserveToggle) {
+    activeCategory = CATEGORY_UI[cat] ? cat : "맛집";
+    const ui = CATEGORY_UI[activeCategory];
+    catBtns.forEach((b) => b.classList.toggle("is-active", b.dataset.writeCat === activeCategory));
+
+    if (ratingLabel) ratingLabel.textContent = ui.ratingLabel;
+    if (ratingEnabled && !preserveToggle) {
+      ratingEnabled.checked = ui.defaultRatingOn;
     }
+    syncRatingBoxVisibility();
+
+    ratingPresetBtns.forEach((btn, i) => {
+      if (ui.presets[i]) btn.textContent = ui.presets[i];
+    });
+    if (placeLabel) placeLabel.textContent = ui.placeLabel;
+    if (placeInput) placeInput.placeholder = ui.placePh;
+    if (verdictInput) verdictInput.placeholder = ui.verdictPh;
+    if (bodyInput) bodyInput.placeholder = ui.bodyPh;
+    if (menuLabel) menuLabel.textContent = ui.menuLabel;
+    if (menuInput) menuInput.placeholder = ui.menuPh;
+    if (priceLabel) priceLabel.textContent = ui.priceLabel;
+    if (priceInput) priceInput.placeholder = ui.pricePh;
+
     saveDraft();
   }
 
+  if (ratingEnabled) {
+    ratingEnabled.addEventListener("change", () => {
+      syncRatingBoxVisibility();
+      saveDraft();
+    });
+  }
+
   catBtns.forEach((btn) => {
-    btn.addEventListener("click", () => setCategory(btn.dataset.writeCat));
+    btn.addEventListener("click", () => setCategory(btn.dataset.writeCat, false));
   });
 
   cityChips.forEach((chip) => {
@@ -525,6 +616,7 @@
     try {
       const draft = {
         category: activeCategory,
+        ratingEnabled: ratingEnabled ? ratingEnabled.checked : true,
         rating: activeRating,
         city: cityInput.value,
         place: placeInput.value,
@@ -550,7 +642,10 @@
       const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
       if (!raw) return;
       const d = JSON.parse(raw);
-      if (d.category) setCategory(d.category);
+      if (typeof d.ratingEnabled === "boolean" && ratingEnabled) {
+        ratingEnabled.checked = d.ratingEnabled;
+      }
+      if (d.category) setCategory(d.category, typeof d.ratingEnabled === "boolean");
       if (d.rating) renderStars(d.rating);
       if (d.city) cityInput.value = d.city;
       if (d.place) placeInput.value = d.place;
@@ -618,8 +713,8 @@
         category: activeCategory,
         city,
         place: place || title,
-        title: title || `${city} ${place} 방문 후기`,
-        rating: activeCategory === "여행기" ? null : activeRating,
+        title: title || `${city} ${place} 방문 기록`,
+        rating: ratingEnabled && ratingEnabled.checked ? activeRating : null,
         verdict: verdictInput.value.trim(),
         body: bodyInput.value.trim(),
         menu: menuInput.value.trim(),

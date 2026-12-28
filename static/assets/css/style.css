@@ -18,6 +18,7 @@
   --star: #f59e0b;
   --star-empty: #e4e4e7;
   --cafe: #8b5e3c;
+  --spot: #3b5b8c;
   --travel: #3b7a6c;
   --radius-sm: 8px;
   --radius-md: 14px;
@@ -498,6 +499,11 @@ input {
 .badge--cafe {
   background: #f5efe9;
   color: var(--cafe);
+}
+
+.badge--spot {
+  background: #eef3fa;
+  color: var(--spot);
 }
 
 .badge--travel {
@@ -1347,6 +1353,14 @@ input {
   border-top-color: var(--cafe);
 }
 
+.custom-pin--spot {
+  border-color: var(--spot);
+}
+
+.custom-pin--spot::after {
+  border-top-color: var(--spot);
+}
+
 .custom-pin--travel {
   border-color: var(--travel);
 }
@@ -1589,6 +1603,28 @@ input {
   font-weight: 400;
   color: var(--ink-muted);
   font-size: 0.8rem;
+}
+
+.write-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.write-label-row .write-label {
+  margin-bottom: 0;
+}
+
+.write-toggle-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  cursor: pointer;
 }
 
 .write-input,

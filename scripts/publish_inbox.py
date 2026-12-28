@@ -215,11 +215,21 @@ def parse_memo(
         combined = f"{meta.get('title', '')} {body}"
         if any(k in combined for k in ("카페", "커피", "디저트", "베이커리", "라떼")):
             meta["category"] = "카페"
+        elif meta.get("rating") is not None and any(
+            k in combined
+            for k in ("오사카성", "가이유칸", "해유관", "수족관", "대관람차", "USJ", "유니버셜", "전망대", "신사", "청수사", "금각사", "레고", "돈키호테", "쇼핑몰", "파크스")
+        ):
+            meta["category"] = "명소"
         elif meta.get("rating") is not None or any(
             k in combined
             for k in ("맛집", "라멘", "스시", "초밥", "식당", "우동", "타코야키", "야키니쿠", "로바타야키", "고기", "국밥")
         ):
             meta["category"] = "맛집"
+        elif any(
+            k in combined
+            for k in ("오사카성", "가이유칸", "해유관", "수족관", "대관람차", "USJ", "유니버셜", "전망대", "신사", "청수사", "금각사", "레고", "돈키호테", "쇼핑몰", "파크스")
+        ):
+            meta["category"] = "명소"
         else:
             meta["category"] = "여행기"
 
